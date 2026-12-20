@@ -1,0 +1,35 @@
+name: Build JARVIS app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Descomprimir el zip mas reciente
+        run: |
+          f=$(git -c core.quotepath=off log -1 --name-only --diff-filter=AM --pretty=format: -- 'jarvis-app*.zip' | head -1)
+          echo "Usando: $f"
+          unzip -oq "$f"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compilar
+        working-directory: jarvis-app
+        run: gradle assembleDebug --no-daemon
+      - name: Publicar APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-${{ github.run_number }}
+          name: JARVIS app ${{ github.run_number }}
+          files: jarvis-app/app/build/outputs/apk/debug/app-debug.apk
